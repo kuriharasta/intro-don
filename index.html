@@ -84,6 +84,7 @@ main{max-width:none;padding:4px max(16px,env(safe-area-inset-right)) 16px max(16
   <div id="lens" class="chips"></div>
   <h2>再生する機器</h2>
   <div class="row"><select id="device" aria-label="再生する機器"></select><button id="refreshDev" type="button">更新</button></div>
+  <button id="addPhone" type="button" hidden>このスマホで鳴らす</button>
   <p class="note" id="devNote"></p>
   <button id="start" class="primary" type="button">スタート（10問）</button>
   <p class="err" id="cfgErr"></p>
@@ -230,23 +231,39 @@ function render(){
 /* ---------- 再生機器 ---------- */
 let player = null, sdkId = null;
 
+const SDK_NAME = MOBILE ? 'イントロドン（このスマホ）' : 'イントロドン（このブラウザ）';
 function loadSdk(){
-  if(MOBILE || window.Spotify || $('sdk')) return;
+  if(window.Spotify || $('sdk')) return;
   window.onSpotifyWebPlaybackSDKReady = () => {
-    player = new Spotify.Player({ name:'イントロドン（このブラウザ）', getOAuthToken: cb => { token().then(cb).catch(() => {}) }, volume:0.8 });
-    player.addListener('ready', ({ device_id }) => { sdkId = device_id; loadDevices().catch(() => {}) });
-    player.addListener('account_error', () => { $('devNote').textContent = 'ブラウザ再生には Spotify Premium が必要です。' });
-    player.connect();
+    player = new Spotify.Player({ name:SDK_NAME, getOAuthToken: cb => { token().then(cb).catch(() => {}) }, volume:0.8 });
+    player.addListener('ready', ({ device_id }) => {
+      sdkId = device_id;
+      if(MOBILE){ $('device').dataset.chosen = sdkId; $('addPhone').textContent = 'このスマホを追加しました'; $('addPhone').disabled = true }
+      loadDevices().catch(() => {});
+    });
+    player.addListener('not_ready', () => { sdkId = null });
+    player.addListener('account_error', () => { $('devNote').textContent = 'ブラウザで鳴らすには Spotify Premium が必要です。' });
+    player.addListener('initialization_error', () => { $('devNote').textContent = 'このブラウザでは直接鳴らせませんでした。スピーカーなど別の機器を選んでください。' });
+    player.addListener('autoplay_failed', () => { $('qErr').textContent = 'ブラウザに再生を止められました。もう一度「イントロ再生」を押してください。' });
+    if(MOBILE) $('addPhone').hidden = false; else player.connect();
   };
   const s = document.createElement('script');
   s.id = 'sdk'; s.src = 'https://sdk.scdn.co/spotify-player.js';
   document.body.appendChild(s);
 }
 
+async function addPhone(){
+  if(!player) return;
+  $('addPhone').disabled = true; $('addPhone').textContent = '接続しています…';
+  try{ await player.activateElement() }catch(e){}
+  const ok = await player.connect();
+  if(!ok){ $('addPhone').disabled = false; $('addPhone').textContent = 'このスマホで鳴らす'; $('devNote').textContent = '接続できませんでした。もう一度押してください。' }
+}
+
 async function loadDevices(){
   const j = await api('/me/player/devices');
   const ds = (j && j.devices) || [];
-  if(sdkId && !ds.some(d => d.id === sdkId)) ds.unshift({ id:sdkId, name:'イントロドン（このブラウザ）', type:'Computer' });
+  if(sdkId && !ds.some(d => d.id === sdkId)) ds.unshift({ id:sdkId, name:SDK_NAME, type:MOBILE ? 'Smartphone' : 'Computer' });
   const s = $('device'), prev = s.dataset.chosen || LS.get('dev');
   s.innerHTML = '';
   for(const d of ds){
@@ -257,7 +274,7 @@ async function loadDevices(){
   if(ds.some(d => d.id === prev)) s.value = prev;
   else if(sdkId) s.value = sdkId;
   const tip = MOBILE
-    ? 'スマホのSpotifyアプリで鳴らすと、ロック画面や通知に曲名が出ます。スピーカーやPC、テレビなど別の機器を選ぶのがおすすめです。'
+    ? (sdkId ? '「イントロドン（このスマホ）」を選ぶと、このスマホから曲名を見せずに鳴らせます。' : '「このスマホで鳴らす」を押すと、このスマホも再生機器に加わります。Spotifyアプリで鳴らすとロック画面に曲名が出るので注意してください。')
     : 'PCでは「イントロドン（このブラウザ）」を選ぶと、曲名を見られずに遊べます。';
   $('devNote').textContent = ds.length ? tip : '機器が見つかりません。Spotifyアプリを開いて何か一度再生してから「更新」を押してください。';
 }
@@ -424,6 +441,7 @@ $('redir').textContent = REDIRECT;
 $('cid').value = LS.get('cid') || '';
 $('copyRedir').onclick = async () => { try{ await navigator.clipboard.writeText(REDIRECT); $('copyRedir').textContent = 'コピーしました' }catch(e){} };
 $('login').onclick = () => { login().catch(e => { $('setupErr').textContent = e.message }) };
+$('addPhone').onclick = addPhone;
 $('refreshDev').onclick = () => { loadDevices().catch(e => { $('cfgErr').textContent = e.message }) };
 $('start').onclick = startGame;
 $('device').onchange = () => { $('device').dataset.chosen = $('device').value; LS.set('dev', $('device').value) };
