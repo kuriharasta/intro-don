@@ -40,6 +40,9 @@ code{overflow-wrap:anywhere;background:var(--panel);padding:8px 10px;border-radi
 @keyframes spin{to{transform:rotate(360deg)}}
 .choices{display:grid;gap:10px;margin:18px 0}
 .choices button{text-align:left;background:var(--panel);border-color:#4a3d78;padding:12px 16px}
+.choices button{display:flex;align-items:center;gap:12px}
+.choices .key{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:#1a1230;font-weight:800;font-size:15px}
+.choices .txt{min-width:0}
 .choices button small{display:block;color:var(--mut)}
 .choices.many{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .choices.many button{padding:8px 12px;font-size:15px}
@@ -364,16 +367,18 @@ function nextQ(){
   const others = shuffle(pool.filter(t => t !== cur && norm(t.name) !== norm(cur.name))).slice(0, lv().choices - 1);
   const opts = shuffle([cur, ...others]);
   const box = $('choices'); box.innerHTML = ''; box.classList.toggle('many', opts.length > 4);
-  for(const t of opts){
+  opts.forEach((t, i) => {
     const b = document.createElement('button');
     b.type = 'button';
+    const k = document.createElement('b'); k.className = 'key'; k.textContent = 'ABCDEFGH'[i];
+    const w = document.createElement('span'); w.className = 'txt';
     const n = document.createElement('span'); n.textContent = t.name;
     const s = document.createElement('small'); s.textContent = artists(t);
-    b.append(n, s);
+    w.append(n, s); b.append(k, w);
     b.onclick = () => answer(t, b);
     b.dataset.id = t.id;
     box.appendChild(b);
-  }
+  });
 }
 
 function devId(){ return $('device').value }
@@ -463,6 +468,12 @@ $('start').onclick = startGame;
 $('device').onchange = () => { $('device').dataset.chosen = $('device').value; LS.set('dev', $('device').value) };
 $('logout').onclick = () => { clearTok(); if(player) player.disconnect(); show('setup') };
 $('play').onclick = playIntro;
+document.addEventListener('keydown', e => {
+  if($('quiz').hidden || e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey) return;
+  const i = 'abcdefgh'.indexOf(e.key.toLowerCase());
+  const b = $('choices').children[i];
+  if(i >= 0 && b && !b.disabled) b.click();
+});
 $('more').onclick = () => { if(replays >= lv().replays) return; replays++; listen += 2; $('more').textContent = 'もう一度（+2秒）' + (lv().replays === Infinity ? '' : '・あと' + (lv().replays - replays) + '回'); playIntro() };
 $('cont').onclick = resume;
 $('next').onclick = () => { stopIntro(); idx++; nextQ() };
