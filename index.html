@@ -33,7 +33,7 @@ code{overflow-wrap:anywhere;background:var(--panel);padding:8px 10px;border-radi
 .note{color:var(--mut);font-size:14px}
 .err{color:var(--ng);font-weight:800}
 #start{width:100%;margin-top:20px;font-size:18px;min-height:56px}
-.bar{display:flex;justify-content:space-between;color:var(--mut);margin:16px 0 0}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--mut);margin:16px 0 0}
 .disc{width:min(60vw,240px);aspect-ratio:1;margin:20px auto;border-radius:50%;background:repeating-radial-gradient(circle,#120c22 0 6px,#2b2050 6px 8px);position:relative;box-shadow:0 0 0 6px var(--panel)}
 .disc::after{content:"";position:absolute;inset:36%;border-radius:50%;background:var(--acc)}
 .disc.on{animation:spin 1.6s linear infinite}
@@ -82,6 +82,7 @@ code{overflow-wrap:anywhere;background:var(--panel);padding:8px 10px;border-radi
 </section>
 
 <section id="quiz" hidden>
+  <button id="quit" class="link" type="button" style="margin-top:14px">← 設定に戻る</button>
   <div class="bar"><span id="qno"></span><span id="score"></span></div>
   <div id="disc" class="disc" aria-hidden="true"></div>
   <div class="row center">
@@ -423,7 +424,8 @@ $('more').onclick = () => { listen += 2; playIntro() };
 $('cont').onclick = resume;
 $('next').onclick = () => { stopIntro(); idx++; nextQ() };
 $('again').onclick = startGame;
-$('back').onclick = () => show('config');
+$('back').onclick = () => { show('config'); loadDevices().catch(() => {}) };
+$('quit').onclick = () => { stopIntro(); show('config'); loadDevices().catch(() => {}) };
 $('customGenre').value = LS.get('custom') || '';
 $('customGenre').onchange = () => LS.set('custom', $('customGenre').value);
 
