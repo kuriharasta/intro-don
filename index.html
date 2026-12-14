@@ -34,10 +34,21 @@ code{overflow-wrap:anywhere;background:var(--panel);padding:8px 10px;border-radi
 .err{color:var(--ng);font-weight:800}
 #start{width:100%;margin-top:20px;font-size:18px;min-height:56px}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--mut);margin:16px 0 0}
-.disc{width:min(60vw,240px);aspect-ratio:1;margin:20px auto;border-radius:50%;background:repeating-radial-gradient(circle,#120c22 0 6px,#2b2050 6px 8px);position:relative;box-shadow:0 0 0 6px var(--panel)}
-.disc::after{content:"";position:absolute;inset:36%;border-radius:50%;background:var(--acc)}
-.disc.on{animation:spin 1.6s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
+.spk{position:relative;width:min(46vw,180px);aspect-ratio:3/4;margin:20px auto;border-radius:18px;background:linear-gradient(#2e2356,#140e26);box-shadow:0 0 0 4px var(--panel),0 12px 28px #0009;--beat:.48s}
+.spk i{display:block;position:absolute;border-radius:50%}
+.spk .tw{top:9%;left:41%;width:18%;aspect-ratio:1;background:radial-gradient(circle,#8a7fb3 0 22%,#111 24% 58%,#3a3358 60%)}
+.spk .wf,.spk .wave{bottom:9%;left:12%;width:76%;aspect-ratio:1}
+.spk .wf{background:radial-gradient(circle,#0c0a14 0 63%,#3a3358 64% 70%,#0c0a14 71%)}
+.spk .cone{inset:13%;background:radial-gradient(circle,var(--acc) 0 20%,#1d1830 22% 30%,#161225 32%)}
+.spk .wave{border:3px solid var(--acc);opacity:0}
+.spk.on{animation:shake var(--beat) infinite}
+.spk.on .cone{animation:thump var(--beat) cubic-bezier(.2,.8,.3,1) infinite}
+.spk.on .tw{animation:thump calc(var(--beat) / 2) ease-out infinite}
+.spk.on .wave{animation:wave calc(var(--beat) * 2) ease-out infinite}
+.spk.on .w2{animation-delay:var(--beat)}
+@keyframes thump{0%{transform:scale(1.14)}35%{transform:scale(.93)}100%{transform:scale(1)}}
+@keyframes wave{0%{transform:scale(.95);opacity:.85}100%{transform:scale(1.55);opacity:0}}
+@keyframes shake{0%,100%{transform:translateY(0)}8%{transform:translateY(-2px)}}
 .choices{display:grid;gap:10px;margin:18px 0}
 .choices button{text-align:left;background:var(--panel);border-color:#4a3d78;padding:12px 16px}
 .choices button{display:flex;align-items:center;gap:12px}
@@ -58,9 +69,10 @@ code{overflow-wrap:anywhere;background:var(--panel);padding:8px 10px;border-radi
 header{padding:6px 16px}h1{font-size:22px}
 main{max-width:none;padding:4px max(16px,env(safe-area-inset-right)) 16px max(16px,env(safe-area-inset-left))}
 #quiz:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:24px;grid-template-areas:"quit ch" "bar ch" "disc ch" "ctrl ch" "after ch" "err ch";align-items:start;align-content:start}
-#quit{grid-area:quit;justify-self:start;margin-top:6px!important}.bar{grid-area:bar;margin-top:4px}#disc{grid-area:disc;width:min(34vh,150px);margin:10px auto}
-#ctrl{grid-area:ctrl;margin:4px 0;flex-wrap:nowrap}#ctrl button{padding:8px 12px}#choices{grid-area:ch;margin:8px 0;gap:8px}#reveal{grid-area:disc;margin-top:10px;padding:8px}#after{grid-area:after;margin:8px 0}#qErr{grid-area:err}
-#quiz:has(#reveal:not([hidden])) #disc,#quiz:has(#reveal:not([hidden])) #ctrl{display:none}
+#quit{grid-area:quit;justify-self:start;margin-top:6px!important}.bar{grid-area:bar;margin-top:4px}#disc{grid-area:disc;width:min(26vh,110px);margin:10px auto}
+#ctrl{grid-area:ctrl;margin:4px 0;flex-wrap:nowrap}#ctrl button{padding:8px 12px}#choices{grid-area:ch;margin:8px 0;gap:8px}#reveal{grid-area:ctrl;margin-top:6px;padding:8px}#after{grid-area:after;margin:8px 0}#qErr{grid-area:err}
+#quiz:has(#reveal:not([hidden])) #ctrl{display:none}
+#quiz:has(#reveal:not([hidden])) #disc{width:min(18vh,72px);margin:6px auto}
 .choices button{padding:8px 14px;min-height:40px}#art{width:64px;height:64px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -102,7 +114,7 @@ main{max-width:none;padding:4px max(16px,env(safe-area-inset-right)) 16px max(16
 <section id="quiz" hidden>
   <button id="quit" class="link" type="button" style="margin-top:14px">← 設定に戻る</button>
   <div class="bar"><span id="qno"></span><span id="score"></span></div>
-  <div id="disc" class="disc" aria-hidden="true"></div>
+  <div id="disc" class="spk" aria-hidden="true"><i class="tw"></i><i class="wave"></i><i class="wave w2"></i><i class="wf"><i class="cone"></i></i></div>
   <div id="ctrl" class="row center">
     <button id="play" class="primary" type="button">▶ イントロ再生</button>
     <button id="more" type="button">もう一度（+2秒）</button>
@@ -359,9 +371,11 @@ async function startGame(){
 function nextQ(){
   if(idx >= qs.length) return finish();
   cur = qs[idx]; answered = false; listen = sel.len; replays = 0;
+  $('disc').style.setProperty('--beat', (0.38 + Math.random() * 0.2).toFixed(2) + 's');
   $('more').textContent = lv().replays === 0 ? '聴き直しなし' : 'もう一度（+2秒）' + (lv().replays === Infinity ? '' : '・あと' + lv().replays + '回');
   $('qno').textContent = '第' + (idx + 1) + '問 / ' + qs.length;
   $('score').textContent = score + '点';
+  fullOn = false; $('cont').textContent = '続きを聴く';
   $('reveal').hidden = true; $('cont').hidden = true; $('next').hidden = true; $('qErr').textContent = '';
   $('more').disabled = true;
   const others = shuffle(pool.filter(t => t !== cur && norm(t.name) !== norm(cur.name))).slice(0, lv().choices - 1);
@@ -417,7 +431,7 @@ async function stopIntro(){
 function answer(t, btn){
   if(answered) return;
   answered = true;
-  stopIntro();
+  clearTimeout(stopT);
   const ok = t === cur;
   if(ok) score++;
   for(const b of $('choices').children){
@@ -436,12 +450,25 @@ function answer(t, btn){
   $('reveal').hidden = false; $('cont').hidden = false; $('next').hidden = false;
   $('more').disabled = true;
   $('next').textContent = idx + 1 >= qs.length ? '結果を見る' : '次の問題';
+  playFull();
+}
+
+let fullOn = false;
+function setFull(on){ fullOn = on; $('cont').textContent = on ? '一時停止' : '続きを聴く'; $('disc').classList.toggle('on', on) }
+async function playFull(){
+  const q = cur;
+  try{
+    if(player && devId() === sdkId){ try{ await player.activateElement() }catch(e){} }
+    await api('/me/player/play?device_id=' + encodeURIComponent(devId()), { method:'PUT', body:JSON.stringify({ uris:[q.uri], position_ms:0 }) });
+    if(cur === q && answered) setFull(true);
+  }catch(e){ setFull(false); $('qErr').textContent = '再生エラー: ' + e.message }
 }
 
 async function resume(){
+  if(fullOn){ setFull(false); stopIntro(); return }
   try{
     await api('/me/player/play?device_id=' + encodeURIComponent(devId()), { method:'PUT' });
-    $('disc').classList.add('on');
+    setFull(true);
   }catch(e){ $('qErr').textContent = '再生エラー: ' + e.message }
 }
 
