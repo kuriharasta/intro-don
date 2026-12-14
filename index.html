@@ -237,7 +237,7 @@ async function loadDevices(){
   const j = await api('/me/player/devices');
   const ds = (j && j.devices) || [];
   if(sdkId && !ds.some(d => d.id === sdkId)) ds.unshift({ id:sdkId, name:'イントロドン（このブラウザ）', type:'Computer' });
-  const s = $('device'), prev = s.value || LS.get('dev');
+  const s = $('device'), prev = s.dataset.chosen || LS.get('dev');
   s.innerHTML = '';
   for(const d of ds){
     const o = document.createElement('option');
@@ -416,6 +416,7 @@ $('copyRedir').onclick = async () => { try{ await navigator.clipboard.writeText(
 $('login').onclick = () => { login().catch(e => { $('setupErr').textContent = e.message }) };
 $('refreshDev').onclick = () => { loadDevices().catch(e => { $('cfgErr').textContent = e.message }) };
 $('start').onclick = startGame;
+$('device').onchange = () => { $('device').dataset.chosen = $('device').value; LS.set('dev', $('device').value) };
 $('logout').onclick = () => { clearTok(); if(player) player.disconnect(); show('setup') };
 $('play').onclick = playIntro;
 $('more').onclick = () => { listen += 2; playIntro() };
