@@ -41,6 +41,8 @@ code{overflow-wrap:anywhere;background:var(--panel);padding:8px 10px;border-radi
 .choices{display:grid;gap:10px;margin:18px 0}
 .choices button{text-align:left;background:var(--panel);border-color:#4a3d78;padding:12px 16px}
 .choices button small{display:block;color:var(--mut)}
+.choices.many{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.choices.many button{padding:8px 12px;font-size:15px}
 .choices .right{border-color:var(--ok);background:#173d34}
 .choices .wrong{border-color:var(--ng);background:#47222a}
 #reveal{display:flex;gap:14px;align-items:center;background:var(--panel);padding:12px;border-radius:14px}
@@ -80,6 +82,9 @@ main{max-width:none;padding:4px max(16px,env(safe-area-inset-right)) 16px max(16
   <label>その他のジャンル（Spotifyのジャンル名を英語で、カンマ区切り）<input id="customGenre" placeholder="例: shibuya-kei, enka" spellcheck="false"></label>
   <h2>年代</h2>
   <div id="years" class="chips"></div>
+  <h2>難易度</h2>
+  <div id="levels" class="chips"></div>
+  <p class="note" id="levelNote"></p>
   <h2>イントロの長さ</h2>
   <div id="lens" class="chips"></div>
   <h2>再生する機器</h2>
@@ -135,9 +140,15 @@ const Y = new Date().getFullYear();
 const GENRES = [['J-POP','j-pop'],['J-ROCK','j-rock'],['アニソン','anime'],['ボカロ','vocaloid'],['シティポップ','city pop'],['K-POP','k-pop'],['洋楽ポップ','pop'],['ロック','rock'],['ヒップホップ','hip-hop'],['R&B','r&b'],['EDM','edm'],['ジャズ','jazz']];
 const YEARS = [['すべて',''],['70年代','1970-1979'],['80年代','1980-1989'],['90年代','1990-1999'],['00年代','2000-2009'],['10年代','2010-2019'],['20年代','2020-'+Y]];
 const LENS = [['1秒',1],['2秒',2],['3秒',3],['5秒',5],['10秒',10]];
+const LEVELS = {
+  easy:   { label:'かんたん',   choices:3, len:5, replays:Infinity, note:'3択・5秒・聴き直し何回でも' },
+  normal: { label:'ふつう',     choices:4, len:3, replays:Infinity, note:'4択・3秒・聴き直し何回でも' },
+  hard:   { label:'むずかしい', choices:6, len:2, replays:1,        note:'6択・2秒・聴き直し1回まで' },
+  oni:    { label:'鬼',         choices:8, len:1, replays:0,        note:'8択・1秒・聴き直しなし' }
+};
 const ROUNDS = 10;
 
-let sel = { genres:['j-pop'], year:'', len:3 };
+let sel = { genres:['j-pop'], year:'', len:3, level:'normal' };
 try{ const s = JSON.parse(LS.get('sel')||'null'); if(s && Array.isArray(s.genres)) sel = s }catch(e){}
 const saveSel = () => LS.set('sel', JSON.stringify(sel));
 
@@ -225,6 +236,9 @@ function render(){
     sel.genres = sel.genres.includes(v) ? sel.genres.filter(g => g !== v) : [...sel.genres, v];
   });
   chips($('years'), YEARS, v => sel.year === v, v => { sel.year = v });
+  if(!LEVELS[sel.level]) sel.level = 'normal';
+  chips($('levels'), Object.entries(LEVELS).map(([k, v]) => [v.label, k]), v => sel.level === v, v => { sel.level = v; sel.len = LEVELS[v].len });
+  $('levelNote').textContent = LEVELS[sel.level].note + '（イントロの長さは下で変えられます）';
   chips($('lens'), LENS, v => sel.len === v, v => { sel.len = v });
 }
 
@@ -313,14 +327,15 @@ async function buildPool(){
       seen.add(k); pool.push(t);
     }
   }
-  if(pool.length < 4) throw new Error('この条件では曲が足りません。ジャンルや年代を変えてみてください');
+  if(pool.length < LEVELS[sel.level].choices) throw new Error('この条件では曲が足りません。ジャンルや年代を変えてみてください');
   return shuffle(pool);
 }
 
 function shuffle(a){ for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
 
 /* ---------- クイズ ---------- */
-let pool = [], qs = [], idx = 0, score = 0, cur = null, answered = false, listen = 0, stopT = null, hist = [];
+let pool = [], qs = [], idx = 0, score = 0, cur = null, answered = false, listen = 0, stopT = null, hist = [], replays = 0;
+const lv = () => LEVELS[sel.level] || LEVELS.normal;
 const artists = t => t.artists.map(a => a.name).join(', ');
 
 async function startGame(){
@@ -340,14 +355,15 @@ async function startGame(){
 
 function nextQ(){
   if(idx >= qs.length) return finish();
-  cur = qs[idx]; answered = false; listen = sel.len;
+  cur = qs[idx]; answered = false; listen = sel.len; replays = 0;
+  $('more').textContent = lv().replays === 0 ? '聴き直しなし' : 'もう一度（+2秒）' + (lv().replays === Infinity ? '' : '・あと' + lv().replays + '回');
   $('qno').textContent = '第' + (idx + 1) + '問 / ' + qs.length;
   $('score').textContent = score + '点';
   $('reveal').hidden = true; $('cont').hidden = true; $('next').hidden = true; $('qErr').textContent = '';
   $('more').disabled = true;
-  const others = shuffle(pool.filter(t => t !== cur && norm(t.name) !== norm(cur.name))).slice(0, 3);
+  const others = shuffle(pool.filter(t => t !== cur && norm(t.name) !== norm(cur.name))).slice(0, lv().choices - 1);
   const opts = shuffle([cur, ...others]);
-  const box = $('choices'); box.innerHTML = '';
+  const box = $('choices'); box.innerHTML = ''; box.classList.toggle('many', opts.length > 4);
   for(const t of opts){
     const b = document.createElement('button');
     b.type = 'button';
@@ -378,7 +394,7 @@ async function playIntro(){
       if(st && st.is_playing && st.item && st.item.uri === cur.uri){ prog = st.progress_ms || 0; break }
     }
     stopT = setTimeout(stopIntro, Math.max(300, listen * 1000 - prog));
-    $('more').disabled = answered;
+    $('more').disabled = answered || replays >= lv().replays;
   }catch(e){
     $('disc').classList.remove('on');
     $('qErr').textContent = e.status === 404 ? '再生機器が見つかりません。Spotifyアプリを開いてから設定画面で「更新」してください。'
@@ -426,7 +442,7 @@ async function resume(){
 
 function finish(){
   stopIntro();
-  $('final').textContent = qs.length + '問中 ' + score + '問正解';
+  $('final').textContent = '【' + lv().label + '】' + qs.length + '問中 ' + score + '問正解';
   const ol = $('hist'); ol.innerHTML = '';
   for(const h of hist){
     const li = document.createElement('li');
@@ -447,7 +463,7 @@ $('start').onclick = startGame;
 $('device').onchange = () => { $('device').dataset.chosen = $('device').value; LS.set('dev', $('device').value) };
 $('logout').onclick = () => { clearTok(); if(player) player.disconnect(); show('setup') };
 $('play').onclick = playIntro;
-$('more').onclick = () => { listen += 2; playIntro() };
+$('more').onclick = () => { if(replays >= lv().replays) return; replays++; listen += 2; $('more').textContent = 'もう一度（+2秒）' + (lv().replays === Infinity ? '' : '・あと' + (lv().replays - replays) + '回'); playIntro() };
 $('cont').onclick = resume;
 $('next').onclick = () => { stopIntro(); idx++; nextQ() };
 $('again').onclick = startGame;
