@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>イントロドン</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
@@ -49,6 +49,15 @@ code{overflow-wrap:anywhere;background:var(--panel);padding:8px 10px;border-radi
 #verdict{margin:4px 0 0;font-weight:800}
 #hist li{margin:6px 0}
 #result button{margin:6px 6px 0 0}
+@media (orientation:landscape) and (max-height:560px){
+header{padding:6px 16px}h1{font-size:22px}
+main{max-width:none;padding:4px max(16px,env(safe-area-inset-right)) 16px max(16px,env(safe-area-inset-left))}
+#quiz:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:24px;grid-template-areas:"quit ch" "bar ch" "disc ch" "ctrl ch" "after ch" "err ch";align-items:start;align-content:start}
+#quit{grid-area:quit;justify-self:start;margin-top:6px!important}.bar{grid-area:bar;margin-top:4px}#disc{grid-area:disc;width:min(34vh,150px);margin:10px auto}
+#ctrl{grid-area:ctrl;margin:4px 0;flex-wrap:nowrap}#ctrl button{padding:8px 12px}#choices{grid-area:ch;margin:8px 0;gap:8px}#reveal{grid-area:disc;margin-top:10px;padding:8px}#after{grid-area:after;margin:8px 0}#qErr{grid-area:err}
+#quiz:has(#reveal:not([hidden])) #disc,#quiz:has(#reveal:not([hidden])) #ctrl{display:none}
+.choices button{padding:8px 14px;min-height:40px}#art{width:64px;height:64px}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -85,7 +94,7 @@ code{overflow-wrap:anywhere;background:var(--panel);padding:8px 10px;border-radi
   <button id="quit" class="link" type="button" style="margin-top:14px">← 設定に戻る</button>
   <div class="bar"><span id="qno"></span><span id="score"></span></div>
   <div id="disc" class="disc" aria-hidden="true"></div>
-  <div class="row center">
+  <div id="ctrl" class="row center">
     <button id="play" class="primary" type="button">▶ イントロ再生</button>
     <button id="more" type="button">もう一度（+2秒）</button>
   </div>
@@ -94,7 +103,7 @@ code{overflow-wrap:anywhere;background:var(--panel);padding:8px 10px;border-radi
     <img id="art" alt="">
     <div><b id="rTitle"></b><div id="rArtist" class="note"></div><p id="verdict"></p></div>
   </div>
-  <div class="row center">
+  <div id="after" class="row center">
     <button id="cont" type="button" hidden>続きを聴く</button>
     <button id="next" class="primary" type="button" hidden>次の問題</button>
   </div>
